@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>WOOF Model Output Viewer</title>
+  <link rel="stylesheet" href="./static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12c2.5-4.5 5.5-4.5 8 0s5.5 4.5 8 0" />
+            <path d="M3 6.5c2.5-3.5 5.5-3.5 8 0s5.5 3.5 8 0" opacity="0.55" />
+            <path d="M3 17.5c2.5-3.5 5.5-3.5 8 0s5.5 3.5 8 0" opacity="0.55" />
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-title">WOOF Viewer</h1>
+          <p class="brand-sub" id="headerSubtitle">Scanning local runs…</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="segmented model-switch" id="modelSwitch" role="group" aria-label="Model family" hidden>
+          <button type="button" data-model="atmo" aria-pressed="true" title="Switch to latest WOOF Atmosphere run">Atmo</button>
+          <button type="button" data-model="wave" aria-pressed="false" title="Switch to latest WOOF-Wave (WW3) run">Wave</button>
+        </div>
+
+        <label class="control-pill" for="runSelect">
+          <span class="control-label">Run</span>
+          <select id="runSelect" aria-label="Select model run"></select>
+        </label>
+
+        <div class="segmented" role="tablist" aria-label="View layout">
+          <button type="button" role="tab" data-view="single" aria-selected="true" title="Single panel loop (1)">Single</button>
+          <button type="button" role="tab" data-view="meteogram" aria-selected="false" id="meteogramTabBtn" hidden title="Point forecast meteogram (2)">Meteogram</button>
+          <button type="button" role="tab" data-view="gallery" aria-selected="false" id="galleryTabBtn" hidden title="Summary gallery (3)">Gallery</button>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" id="infoBtn" title="Run details &amp; diagnostics" aria-label="Run details">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 16v-4" />
+              <path d="M12 8h.01" />
+            </svg>
+          </button>
+
+          <button type="button" class="icon-btn" id="refreshBtn" title="Refresh runs (R)" aria-label="Refresh runs">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </button>
+
+          <button type="button" class="icon-btn theme-toggle" id="themeToggle" aria-label="Toggle color theme" title="Toggle light / dark theme">
+            <svg class="icon-to-dark" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+            </svg>
+            <svg class="icon-to-light" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Playback / Time Scrubber Bar -->
+    <section class="playback-bar" id="playbackBar" aria-label="Forecast timeline controls">
+      <div class="playback-buttons">
+        <button type="button" class="icon-btn" id="stepBackBtn" title="Previous hour (←)" aria-label="Previous forecast hour">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+        <button type="button" class="play-btn" id="playBtn" aria-label="Play animation" title="Play / Pause (Space)">
+          <svg class="play-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4" />
+          </svg>
+          <svg class="pause-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" hidden>
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <span id="playLabel">Play</span>
+        </button>
+        <button type="button" class="icon-btn" id="stepFwdBtn" title="Next hour (→)" aria-label="Next forecast hour">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="time-scrubber">
+        <div class="time-readout">
+          <span class="badge-fhr" id="fhrBadge">F000</span>
+          <span class="valid-utc" id="validUtcLabel">—</span>
+          <span class="valid-local" id="validLocalLabel"></span>
+        </div>
+        <input type="range" id="frameSlider" min="0" max="0" value="0" aria-label="Forecast hour scrubber">
+        <div class="tick-strip" id="tickStrip" aria-hidden="true"></div>
+      </div>
+
+      <div class="playback-options">
+        <label class="compact-select" for="speedSelect">
+          <span class="sr-only">Playback speed</span>
+          <select id="speedSelect" title="Animation frame rate">
+            <option value="1">1 fps</option>
+            <option value="2" selected>2 fps</option>
+            <option value="4">4 fps</option>
+            <option value="6">6 fps</option>
+          </select>
+        </label>
+        <label class="checkbox-pill" for="bounceToggle" title="Ping-pong forward and backward">
+          <input type="checkbox" id="bounceToggle">
+          <span>Bounce</span>
+        </label>
+        <span class="cursor-coords" id="cursorCoords" hidden>—</span>
+      </div>
+    </section>
+
+    <!-- Main Layout -->
+    <div class="workspace" id="workspace">
+      <!-- Product Sidebar (visible in Single mode, drawer on mobile) -->
+      <aside class="sidebar" id="productSidebar" aria-label="Model output products">
+        <div class="sidebar-header">
+          <span class="sidebar-title">Products</span>
+          <span class="preload-status" id="preloadStatus" hidden></span>
+        </div>
+        <nav class="product-list" id="productList"></nav>
+        <div class="sidebar-footer">
+          <div class="live-banner" id="activeRunBanner" hidden></div>
+          <p class="shortcuts-hint">
+            <kbd>Space</kbd> Play · <kbd>←</kbd><kbd>→</kbd> Hour · <kbd>↑</kbd><kbd>↓</kbd> Product · <kbd>1</kbd>–<kbd>3</kbd> View · <kbd>F</kbd> Zoom
+          </p>
+        </div>
+      </aside>
+
+      <!-- Stage -->
+      <main class="stage" id="stage">
+        <div class="status-card" id="emptyState" hidden>
+          <h2 id="emptyTitle">No rendered panels yet</h2>
+          <p id="emptyMessage"></p>
+        </div>
+
+        <!-- Single Panel View -->
+        <section class="view-single" id="viewSingle" aria-label="Single product viewer">
+          <div class="stage-toolbar">
+            <div class="stage-heading">
+              <h2 id="singleTitle">—</h2>
+              <span class="stage-meta" id="singleMeta"></span>
+            </div>
+            <div class="stage-tools">
+              <button type="button" class="tool-btn" id="zoomBtn" title="Fullscreen lightbox (F)">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 3 21 3 21 9" />
+                  <polyline points="9 21 3 21 3 15" />
+                  <line x1="21" y1="3" x2="14" y2="10" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
+                </svg>
+                <span>Expand</span>
+              </button>
+              <a class="tool-btn" id="openRawLink" href="#" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <line x1="10" y1="14" x2="21" y2="3" />
+                </svg>
+                <span>Raw PNG</span>
+              </a>
+              <a class="tool-btn" id="downloadLink" href="#" download>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Save</span>
+              </a>
+            </div>
+          </div>
+
+          <figure class="panel-frame single-frame" id="singleFrame">
+            <img id="singleImg" alt="" decoding="async">
+            <div class="panel-spinner" id="singleSpinner" hidden>Loading frame…</div>
+          </figure>
+
+          <div class="filmstrip" id="filmstrip" aria-label="Forecast hour quick jump"></div>
+        </section>
+
+        <!-- Point Meteogram View -->
+        <section class="view-meteogram" id="viewMeteogram" hidden aria-label="Point forecast meteograms">
+          <div class="meteogram-list" id="meteogramList"></div>
+        </section>
+
+        <!-- Nowcast Gallery View -->
+        <section class="view-gallery" id="viewGallery" hidden aria-label="Run summary gallery">
+          <div class="gallery-list" id="galleryList"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Fullscreen Lightbox Dialog -->
+  <dialog id="lightboxDialog" class="lightbox-dialog" closedby="any" aria-labelledby="lightboxTitle">
+    <div class="lightbox-chrome">
+      <div class="lightbox-heading">
+        <h2 id="lightboxTitle">Panel Preview</h2>
+        <span id="lightboxMeta" class="stage-meta"></span>
+      </div>
+      <div class="lightbox-actions">
+        <button type="button" class="icon-btn" id="lbPrevBtn" aria-label="Previous hour">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="lbNextBtn" aria-label="Next hour">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+        <form method="dialog">
+          <button type="submit" class="tool-btn">Close</button>
+        </form>
+      </div>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightboxImg" alt="">
+    </div>
+  </dialog>
+
+  <!-- Run Info Dialog -->
+  <dialog id="infoDialog" class="info-dialog" closedby="any" aria-labelledby="infoTitle">
+    <div class="dialog-header">
+      <h2 id="infoTitle">Run Diagnostics</h2>
+      <form method="dialog">
+        <button type="submit" class="tool-btn">Close</button>
+      </form>
+    </div>
+    <div class="dialog-body" id="infoBody"></div>
+  </dialog>
+
+  <script type="module" src="./static/app.js"></script>
+</body>
+</html>
